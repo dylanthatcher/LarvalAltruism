@@ -10,13 +10,12 @@ close all;
 
 NestSites = 1000 ; % Maximum number of nests.
 
-MaxNestSize = 20 ; % Max Nest Size can be changed as a proxy for level of
-% sociality, e.g. small nest size for earlier stages of social evolution.
+MaxNestSize = 20 ; % Maximum number of larval cells
 
 MaxNestAge = 100 ; % Maximum age a nest can be before it is definitely 
 % failed at CompetingTime
 
-LarvalBirths = 3 ; % Maximum number of larvae born in 1 time step.
+LarvalBirths = 3 ; % Number of larvae born in 1 time step.
 
 Mutation = 0.1; % Gives the maximum deviation from a parents genes an 
 % individuals genic value will differ by.
@@ -26,13 +25,9 @@ NestBuild = 2 ; % The number of nest cells built every time step nest
 
 MaxLarvaeAge = 5 ; % Age at which a larvae matures to an adult.
 
-LarvaeDonationAge = 4 ; % Age at which larvae begin donating.
+LarvaeDonationAge = 4 ; % Age above which larvae begin donating.
 
-PreWorkerForaging = 0.01 ; % Proportion of the theoretical maximum of food 
-% foraged by a queen before workers are present.
-
-wR = 1 ; % Adjusts relative fitness by shifting the fitness diminishing 
-% returns curve
+PreWorkerForaging = 0.01 ; % Amount of food foraged by the queen in the absence of workers
 
 GyneNatalNest = 5 ; % Number of time steps a gyne spends on the nest 
 % before dispersal.
@@ -47,8 +42,6 @@ WorkerDeathRate = 0.2 ; % Probability of any worker dying after 1 timestep.
 
 GynePoolOverStayedWelcome = 100 ; % The time a gyne may stay in GynePool  
 % before being removed.
-
-MetCost = 0 ; % Deducted from nutrition following emergence.
 
 SelectionDifferential = 1 ; % Strength of selection implemented by a linear 
 % selection differential.
@@ -107,6 +100,8 @@ Alpha_Param = repelem(Alpha_Param, n_repeats);
 Beta_Param = repelem(Beta_Param, n_repeats);
 
 % Create initial Y intercepts (0 to 1 in steps of 0.1)
+% Initial Y intercept also applies to X. i.e. initial Y intercept applies
+% to larval and adult altruism
 InitialYIntercepts = linspace(0, 1, n_repeats)' ;
 InitialYIntercepts = repmat(InitialYIntercepts, n_original_rows, 1) ;
 
@@ -126,8 +121,6 @@ for Time = 1:nTime
 
     if Time == 1
         %% Gyne Allocation. 
-
-% Individual in row 1 is always the queen.
 
 % Queens's Attributes
 
@@ -165,7 +158,7 @@ AdultPlayers(1, 12, 1:NestSites) = mean(AdultPlayers(1, 9:10, 1:NestSites), 2);
 
 AdultPlayers(1, 13, 1:NestSites) = 0 ; % Queens start with a nutrition of 0.
 
-% Col 14 - Carry Over Nutrition
+% Col 14 - Carry Over Nutrition (the nutrition from larval life carried into adult life) 
 
 AdultPlayers(1, 14, 1:NestSites) = 0 ; % Queens start with a carry over 
 % nutrition of 0.
@@ -180,7 +173,7 @@ AdultPlayers(1, 15, :) = 0 ; % Queens are gynes.
 % Col 17 - Larval Nutrition Effect (ψL)
 % Col 18 - Adult Nutrition Effect (ψA)
 
-% Col 19 - Nest Age.
+% Col 19 - Nest Age - only in row 1 (queen row)
 
 AdultPlayers(1, 19, :) = 0 ; % Nest age begins at 0.
 
@@ -205,12 +198,6 @@ AdultPlayers(1, 26, 1:NestSites) = 0.3 + 0.5 * rand(1, 1, NestSites) ;
 AdultPlayers(1, 27, 1:NestSites) = 2 * rand(1, 1, NestSites) - 1 ;
 % These 'mating genic values' will be used for offspring production.
 
-% STATE - Section succesfully adds InitialGyneBirths queens to nests each
-% time step from 1 to GyneAllocationTime.
-% Gynes are given random genic values.
-% Nests age properly.
-
-
         elseif Time > 1
         Time
         %% Nest Ageing
@@ -234,14 +221,14 @@ end
 
 % NestCell existance is recorded in column 1 of LarvalPlayers.-
 
-% At every 5th time step, we build 3 new nest cells.
+% At every 5th time step, we build NestBuild new nest cells.
 
 QueenPresent = find(~isnan(AdultPlayers(1, 1, :))); % Determine which nests 
 % are active.
 % No issue with skipping nests because all active nests are in the first
 % layers
 
-if mod(Time, 1) == 0 % Nest Building only happens every 5th time step.
+if mod(Time, 1) == 0 % Nest Building happens every time step.
 for CurrentNest = 1:length(QueenPresent) % Loop over nests with a queen present
 
     NestCellsPresent = sum(~isnan(LarvalPlayers(:, 1, CurrentNest)), 1) ; % Number of 
@@ -260,11 +247,7 @@ for CurrentNest = 1:length(QueenPresent) % Loop over nests with a queen present
 end
 end 
 
-% STATE - Section succesfully adds NestBuild new nest cellnew nest cells to existing nests at
-% every 5th time step. 
-% If mod(Time, 5) ~= 0, a new nest cells are not added.
-% No issues when the nest has reached maximum nest size.
-
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Nest Building'])
     error('NaN found, stopping')
@@ -296,7 +279,7 @@ end
 %% Larval Birth.
 % Same approach as nest building.
 
-% Larvae are born every 3 time steps, larvae require a nest cell to be born
+% Larvae are born every time step, larvae require a nest cell to be born
 % in.
 
 if mod(Time, 1) == 0  
@@ -317,9 +300,7 @@ if mod(Time, 1) == 0
 end
 
 
-% STATUS - Section succesfully adds new larvae to existing nest cells.
-% No issue if all nest cells are taken.
-
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Larval Birth'])
     error('NaN found, stopping')
@@ -417,8 +398,7 @@ LarvalPlayers(:, 8, :) = mean(LarvalPlayers(:, 5:6, :), 2) ;
 LarvalPlayers(:, 13, :) = mean(LarvalPlayers(:, 9:10, :), 2) ; 
 LarvalPlayers(:, 14, :) = 0 ;
 
-% STATUS - Should work.
-
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Larval Inheritance'])
     error('NaN found, stopping')
@@ -429,6 +409,9 @@ end
 % If no workers are present, the queen 'forages' with no risk to herself.
 % Practically, this means larvae on the nest receive a small amount,
 % PreWorkerForaging, of food before workers are present.
+
+% Entirity of food is distributed to larvae each time step, hence food
+% cannot accumulate cumulatively.
 
 QueenPresent = find(~isnan(AdultPlayers(1, 1, :)));
 
@@ -443,19 +426,17 @@ for CurrentNest = 1:length(QueenPresent)
     else
     WorkerNumber = length(Workeridx) ;
     CurrentNestFood(CurrentNest) = a*(1-exp(-h*WorkerNumber))/MaxLarvaeAge ; 
-    % WorkerNumber defines how muchfood a nest receives.
+    % WorkerNumber defines how muchfood a nest receives according to a
+    % diminishing returns function. 
     end
 end
 
 
-% STATUS - Section succesfully calculates the food foraged per nest at
-% each time point (I think, definitely needs more checking).
-
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Foraging'])
     error('NaN found, stopping')
 end
-
 
 %% Worker Death.
 % After each foraging trip, each worker has a WorkerDeathRate chance of
@@ -476,6 +457,7 @@ end
 % Implements worker death across all nests - should limit nest size
 % organically.
 
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Worker Death'])
     error('NaN found, stopping')
@@ -484,7 +466,7 @@ end
 
 %% Dividing Food Between Larvae.
 
-% Food is divided amoungst existing larvae in a normal distribution.
+% Food is divided amongst existing larvae according to a beta distribution.
 % Food is stored in LarvalPlayers col 15
 
 QueenPresent = find(~isnan(AdultPlayers(1, 1, :)));
@@ -514,45 +496,12 @@ for CurrentNest = 1:length(QueenPresent)
     end
 end
 
-% STATUS - Section succesfully assignes individual larvae with a proportion
-% of food from CurrentNestFood in a normal distribution.
-% Allocates food to larvae succesfully if there are gaps between larvae.
-
+% Error check
 if isnan(AdultPlayers (1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Dividing Food Between Larvae'])
     error('NaN found, stopping')
 end 
 
-%% Record Larval Food Values.
-
-% Record all larval food values.
-%AllCurrentFoodValues = [];
-
-%for CurrentNest = 1:size(LarvalPlayers, 3)
-%    LarvaePresent = find(~isnan(LarvalPlayers(:, 2, CurrentNest)));
-%    if ~isempty(LarvaePresent)
-%        CurrentFoodValues = LarvalPlayers(LarvaePresent, 15, CurrentNest);
-%        AllCurrentFoodValues = [AllCurrentFoodValues; CurrentFoodValues];
-%    end
-%end
-%LarvalFoodOverTime = [LarvalFoodOverTime; AllCurrentFoodValues];
-
-
-% Record maximum age larval food values.
-%MaxAgeFoodValues = [];
-
-%MaxAgeFoodValues = [];
-%for CurrentNest = 1:size(LarvalPlayers, 3)
-%    LarvaePresent = find(~isnan(LarvalPlayers(:, 2, CurrentNest)));
-%    if ~isempty(LarvaePresent)
-%        % Find larvae that have reached MaxLarvaeAge
-%        MaxAgeLarvae = find(LarvalPlayers(LarvaePresent, 2, CurrentNest) == MaxLarvaeAge); 
-%        if ~isempty(MaxAgeLarvae)
-%            MaxAgeFoodValues = [MaxAgeFoodValues; LarvalPlayers(LarvaePresent(MaxAgeLarvae), 15, CurrentNest)];
-%        end
-%    end
-%end
-%MaxLarvalFoodOverTime = [MaxLarvalFoodOverTime; MaxAgeFoodValues];
 %% Larval Donation
 
 QueenPresent = find(~isnan(AdultPlayers(1, 1, :))) ;
@@ -569,11 +518,13 @@ for CurrentNest = 1:length(QueenPresent)
     for CurrentLarvaeIndex = 1:numLarvae
         CurrentLarvae = Larvaeidx(CurrentLarvaeIndex) ;
         % Calculate proportion a larva donates 
-        % proportion = x slope * (nutrition - 0.5) + x intercept
+        % proportion = x slope * (nutrition - 0.5) + x intercept (intercept is at
+        % 0.5 on x axis)
         CurrentLarvaeDonationProportion = min(1, max(0, ...
             LarvalPlayers(CurrentLarvae, 14, CurrentNest) .* (LarvalPlayers(CurrentLarvae, 15, CurrentNest) - 0.5) + LarvalPlayers(CurrentLarvae, 13, CurrentNest))) ;
         % Calculate absolute value of donation.
         CurrentLarvaeDonation = CurrentLarvaeDonationProportion * LarvalPlayers(CurrentLarvae, 15, CurrentNest) ;
+        % Record absolute value of donation.
         LarvalPlayers(CurrentLarvae, 16, CurrentNest) = CurrentLarvaeDonation ;
         % Record Donation Proportion
         LarvalPlayers(CurrentLarvae, 17, CurrentNest) = CurrentLarvaeDonationProportion ;
@@ -601,6 +552,7 @@ for CurrentNest = 1:length(QueenPresent) % Identify nest.
 
 end 
 
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Adult Ageing'])
     error('NaN found, stopping')
@@ -630,11 +582,11 @@ for CurrentNest = 1:length(QueenPresent) % Identify nest.
            AdultPlayers(EmptyAdultSpace, 1:12, CurrentNest) = LarvalPlayers(CurrentLarvae, 3:14, CurrentNest) ;
            AdultPlayers(EmptyAdultSpace, 14, CurrentNest) = max(0, LarvalPlayers(CurrentLarvae, 15, CurrentNest) - MetCost) ;
            LarvalPlayers(CurrentLarvae, 2:15, CurrentNest) = NaN ; 
-           % Amount donated by larvae is stored in col 21 of AdultPlayers
+           % Proportion donated by larvae is stored in col 22 of AdultPlayers
            AdultPlayers(EmptyAdultSpace, 22, CurrentNest) = LarvalPlayers(CurrentLarvae, 17, CurrentNest) ;
-           % Proportion donated by larvae is stored in col 22 of AdultPlayers.
+           % Pre-donation nutrition of larvae is stored in col 23 of AdultPlayers.
            AdultPlayers(EmptyAdultSpace, 23, CurrentNest) = LarvalPlayers(CurrentLarvae, 18, CurrentNest) ;
-           % Larval 5th instar nutrition is stored in column 23 of AdultPlayers.
+           % Absolute value donated by larvae is stored in col 21 of AdultPlayers
            AdultPlayers(EmptyAdultSpace, 21, CurrentNest) = LarvalPlayers(CurrentLarvae, 16, CurrentNest) ;
            % Phenotype = y slope * (nutrition - 0.5) + y intercept
            AdultPlayers(EmptyAdultSpace, 15, CurrentNest) = rand(1) < min(1, max(0, ( ...
@@ -648,14 +600,7 @@ for CurrentNest = 1:length(QueenPresent) % Identify nest.
     end 
 end 
 
-% STATE - Section succesfully ages larvae.
-% Larvae with an age greater than MaxLarvaeAge are moved to AdultPlayers.
-% Gynes are based on a phenotypic response to food, such that a linear
-% function dependent on nutrition (immediately following emergence)
-% gives the probability of becoming a gyne. 
-% Col 14 = 1 indicates a worker.
-% Col 14 = 0 indicates a gyne.
-
+%Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Larval to Adult Maturation'])
     error('NaN found, stopping')
@@ -680,9 +625,7 @@ AdultPlayers(:, 18, :) = Simulation_Parameters{SimID, 2} + (1 - Simulation_Param
 
 AdultPlayers(:, 16, :) = (1-exp(-2*AdultPlayers(:, 17, :))).*(1-exp(-2*AdultPlayers(:, 18, :))) ;
 
-% Food only goes to gynes, so only gynes will get a fitness. Not that this actually
-% matters just confused me for a second.
-
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Fitness Calculations'])
     error('NaN found, stopping')
@@ -696,6 +639,7 @@ for CurrentGyne = 1:size(GynePool,1)
     GynePool(CurrentGyne, 20) = GynePool(CurrentGyne, 20) + 1;
 end 
 
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Age Gynes in Gyne Pool'])
     error('NaN found, stopping')
@@ -751,6 +695,7 @@ for CurrentNest = 1:QueenNum
 end 
 % Successfully removes gynes which are dispersing.
 
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Gyne Pool'])
     error('NaN found, stopping')
@@ -766,24 +711,12 @@ for CurrentGyne = 1:size(GynePool, 1)
     end 
 end 
 
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Removing Gynes from GynePool'])
     error('NaN found, stopping')
 end 
 
-%% Removing Gynes Based on Fitness 
-
-%maxFitness = (1 - exp(-2))^2;
-%mortalityStrength = 3; % Adjust this: higher = stronger selection
-
-%for CurrentGyne = 1:size(GynePool, 1)
-%    normalizedFitness = GynePool(CurrentGyne, 16) ;
-%    deathProbability = (1 - normalizedFitness)^mortalityStrength;
-    
-%    if rand(1) < deathProbability
-%        GynePool(CurrentGyne, :) = NaN;
-%    end
-%end
 %% Compressing the AdultPlayers and GynePool
 % To limit the matrix size and speed up computation, we remove any NAN
 % layers from the matrix such that the matrix rows are the length of the
@@ -814,14 +747,14 @@ CompressedGynePool(1:numRowsActiveGynePool, :) = GynePool(RowsActiveGynePool, :)
 
 GynePool = CompressedGynePool;   
 
+% Error check
 if isnan(AdultPlayers(1, 1, 1:5))
     disp(['NaN at time', num2str(Time), 'in Compressing the AdultPlayers and GynePool'])
     error('NaN found, stopping')
 end 
 
-% Plot Gyne Population Fitnesses:
 
-                if mod(Time, CompetingTime) == 0
+                if mod(Time, CompetingTime) == 0 % Nest failure occurs every CompetingTime time-steps
 
                     %% Male Production. 
 
@@ -852,12 +785,6 @@ Males(1, 4, CurrentNest) = AdultPlayers(1, randi([9,10]), CurrentNest) ;
 end
 
 Males = reshape(Males, [4, QueenNum])' ;
-%% TEST
-for CurrentMale = 1:size(Males, 1)
-    if any(isnan(Males(CurrentMale, :)))
-        Males(CurrentMale, :) = 0;
-    end
-end % NaN values not sneaking in through male production somehow.
 
 %% Mate Gynes.
 
@@ -883,7 +810,7 @@ end
 % Each Gyne is now mated with a male.
 
 %% Nest Failure.
-% Nests are failed stochastically, such that every CompetingTime time steps
+% Nests are failed stochastically, such that every CompetingTime time-steps
 %, NestFailureRate of nests are failed.
 
 % Mix nests randomly.
@@ -938,7 +865,7 @@ MatedGynes = MatedGynes(ValidMatedGynes, :) ;
 
 NumGynes = min(AvailableNests, size(MatedGynes, 1)) ;
 
-% For some reason datasample does not work with 1 weight, so we check if
+% Datasample does not work with only 1 value, so we check if
 % there is only 1 column.
 if size(MatedGynes, 1) == 1
     % Only one row, just use it directly
@@ -946,8 +873,11 @@ if size(MatedGynes, 1) == 1
 else
     % Multiple rows, proceed with datasample
     % Use a threshold to avoid sampling low-quality gynes simply due to their
-    % abundance.
-    FitnessThreshold = quantile(MatedGynes(:, 16), 0.8); % top 50%
+    % abundance. This is necessary to ensure that the rate of nest failure (and
+    % therefore the number of available nests) does not affect the dynamcics.
+    % i.e. this ensures that nest availability is not a factor in social
+    % evolution.
+    FitnessThreshold = quantile(MatedGynes(:, 16), 0.8); % top 20%
     %FitnessThreshold = 0 ;
     ViableGynes = MatedGynes(MatedGynes(:, 16) >= FitnessThreshold, :);
     FoundingGynes = datasample(ViableGynes, NumGynes, 'Replace', false, 'Weights', ViableGynes(:, 16));
@@ -1021,11 +951,7 @@ MeanAlleleRecord(Time, 4) = mean(AdultPlayers(1, 12, :), 3, 'omitnan') ;
         
 end
 
-%% Larval Altruism Test.
-
-% Record any instances of a change in gyne nutrition following emergence.
-
-
+%% Plots for when running on local machine
 
 x = linspace(0, 1) ;
 WorkerDevelopment = MeanAlleleRecord(1000, 2)*(x - 0.5) + MeanAlleleRecord(1000, 1) ;
