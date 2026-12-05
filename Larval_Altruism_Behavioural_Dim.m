@@ -22,6 +22,8 @@ Mutation = 0.1; % Gives the maximum deviation from a parents genes an
 NestBuild = 2 ; % The number of nest cells built every time step nest
 % building occurs.
 
+MetCost = 0 ; % Cost of undergoing metamorphosis. Kept at 0 to simplify the model but can be altered.
+
 MaxLarvaeAge = 5 ; % Age at which a larvae matures to an adult.
 
 LarvaeDonationAge = 4 ; % Age above which larvae begin donating.
